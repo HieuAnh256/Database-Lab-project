@@ -295,4 +295,255 @@ WHERE c.price > 0
 ORDER BY e.enrollment_date;
 
 
+-- 20 cau 
+-- 1
+SELECT *
+FROM lecturer_application;
+
+
+-- 2
+SELECT title, duration
+FROM lecture
+WHERE is_preview = true
+ORDER BY duration DESC
+LIMIT 10;
+
+
+-- 3
+SELECT c.title, cl.lecturer_id
+FROM course c
+JOIN course_lecturer cl ON c.course_id = cl.course_id
+WHERE cl.is_primary_instructor = true;
+
+
+-- 4
+SELECT u.username, p.amount
+FROM users u
+JOIN payment p ON u.user_id = p.user_id;
+
+
+-- 5
+SELECT enrollment_id, COUNT(*) AS completed
+FROM lecture_progress
+WHERE is_completed = true
+GROUP BY enrollment_id;
+
+
+-- 6
+SELECT is_preview, ROUND(AVG(duration), 2) AS average_duration
+FROM lecture
+GROUP BY is_preview;
+
+
+-- 7
+SELECT lecturer_id, COUNT(*) AS total_courses
+FROM course_lecturer
+WHERE is_primary_instructor = true
+GROUP BY lecturer_id
+HAVING COUNT(*) > 5;
+
+
+-- 8
+SELECT user_id, SUM(amount) AS total_spent
+FROM payment
+GROUP BY user_id;
+
+
+-- 9
+INSERT INTO lecturer_application (user_id, qualification)
+VALUES (161, 'BSc Computer Science');
+
+SELECT *
+FROM lecturer_application
+WHERE user_id = 161;
+
+
+-- 10
+UPDATE lecturer
+SET biography = 'Experienced database lecturer'
+WHERE user_id = 1;
+
+SELECT *
+FROM lecturer
+WHERE user_id = 1;
+
+
+-- 11
+SELECT user_id, username
+FROM users
+WHERE user_id NOT IN (
+    SELECT user_id
+    FROM enrollment
+);
+
+
+-- 12
+WITH applications AS (
+    SELECT user_id, COUNT(*) AS total
+    FROM lecturer_application
+    GROUP BY user_id
+)
+SELECT *
+FROM applications
+WHERE total > 1;
+
+
+-- 13
+CREATE OR REPLACE VIEW five_star_reviews AS
+SELECT review_id, course_id, rating, comment
+FROM review
+WHERE rating = 5;
+
+SELECT *
+FROM five_star_reviews;
+
+
+-- 14
+DROP INDEX IF EXISTS idx_lecture_duration;
+
+EXPLAIN ANALYZE
+SELECT *
+FROM lecture
+WHERE duration > 1700;
+
+CREATE INDEX idx_lecture_duration
+ON lecture(duration);
+
+EXPLAIN ANALYZE
+SELECT *
+FROM lecture
+WHERE duration > 1700;
+
+
+-- 15
+CREATE OR REPLACE FUNCTION count_lectures(p_id INT)
+RETURNS BIGINT
+LANGUAGE SQL
+AS $$
+    SELECT COUNT(*)
+    FROM lecture
+    WHERE section_id = p_id;
+$$;
+
+SELECT count_lectures(1);
+
+
+-- 16
+CREATE OR REPLACE PROCEDURE rename_lecture(p_id INT, p_title TEXT)
+LANGUAGE SQL
+AS $$
+    UPDATE lecture
+    SET title = p_title
+    WHERE lecture_id = p_id;
+$$;
+
+SELECT *
+FROM lecture
+WHERE lecture_id = 100;
+
+CALL rename_lecture(100, 'New lecture title');
+
+SELECT *
+FROM lecture
+WHERE lecture_id = 100;
+
+
+-- 17
+CREATE OR REPLACE FUNCTION update_course_time()
+RETURNS TRIGGER AS $$
+BEGIN
+    UPDATE course
+    SET last_modified = NOW()
+    WHERE course_id = NEW.course_id;
+
+    RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;
+
+CREATE OR REPLACE TRIGGER trg_section_modified
+AFTER UPDATE ON section
+FOR EACH ROW
+EXECUTE FUNCTION update_course_time();
+
+SELECT s.section_id, s.title, c.last_modified
+FROM section s
+JOIN course c ON s.course_id = c.course_id
+WHERE s.section_id = 1;
+
+UPDATE section
+SET title = 'New section title'
+WHERE section_id = 1;
+
+SELECT s.section_id, s.title, c.last_modified
+FROM section s
+JOIN course c ON s.course_id = c.course_id
+WHERE s.section_id = 1;
+
+
+-- 18
+SELECT *
+FROM course_category
+WHERE course_id = 31;
+
+BEGIN;
+
+DELETE FROM course_category
+WHERE course_id = 31 AND category_id = 1;
+
+INSERT INTO course_category (course_id, category_id)
+VALUES (31, 4);
+
+SELECT *
+FROM course_category
+WHERE course_id = 31;
+
+ROLLBACK;
+
+SELECT *
+FROM course_category
+WHERE course_id = 31;
+
+BEGIN;
+
+DELETE FROM course_category
+WHERE course_id = 31 AND category_id = 1;
+
+INSERT INTO course_category (course_id, category_id)
+VALUES (31, 4);
+
+COMMIT;
+
+SELECT *
+FROM course_category
+WHERE course_id = 31;
+
+
+-- 19
+CREATE ROLE progress_auditor;
+
+GRANT SELECT ON lecture_progress TO progress_auditor;
+
+SELECT grantee, table_name, privilege_type
+FROM information_schema.role_table_grants
+WHERE grantee = 'progress_auditor';
+
+SET ROLE progress_auditor;
+
+SELECT *
+FROM lecture_progress;
+
+DELETE FROM lecture_progress
+WHERE false;
+
+RESET ROLE;
+
+
+
+
+
+
+
+
+
+
 
